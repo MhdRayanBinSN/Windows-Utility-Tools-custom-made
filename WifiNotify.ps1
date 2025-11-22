@@ -11,6 +11,20 @@ try {
     exit 1
 }
 
+# Play sound instantly (WAV files only)
+function Play-Sound {
+    param([string]$soundFile)
+    try {
+        if (Test-Path $soundFile) {
+            $player = New-Object System.Media.SoundPlayer
+            $player.SoundLocation = $soundFile
+            $player.Play()
+        }
+    } catch {
+        [System.Media.SystemSounds]::Beep.Play()
+    }
+}
+
 # Get current WiFi SSID
 function Get-CurrentWifi {
     try {
@@ -42,6 +56,10 @@ $script:LastWifi = Get-CurrentWifi
 $script:LastBytes = 0
 $script:LastTime = [DateTime]::Now
 
+# Sound file path
+$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$soundFile = Join-Path $scriptDir "wifiSound.wav"
+
 $adapter = Get-WifiAdapter
 if ($adapter) {
     Write-Host "WiFi Monitor Started - Adapter: $($adapter.Name)"
@@ -50,7 +68,12 @@ if ($adapter) {
 }
 
 Write-Host "Current WiFi: $(if ($script:LastWifi) { $script:LastWifi } else { 'None' })"
-Write-Host "Checking every 0.3 seconds for instant notifications..."
+if (Test-Path $soundFile) {
+    Write-Host "Custom sound: $soundFile"
+} else {
+    Write-Host "Custom sound not found, using beep"
+}
+Write-Host "Checking every 0.01 seconds for instant notifications..."
 Write-Host "----------------------------------------"
 
 # Main loop
@@ -64,12 +87,14 @@ try {
         # Detect WiFi change
         if ($currentWifi -ne $script:LastWifi) {
             if ($currentWifi) {
-                # Connected - Show notification IMMEDIATELY
-                New-BurntToastNotification -Text "✓ WiFi Connected",$currentWifi -AppLogo "C:\Windows\System32\NetworkExplorer.dll" -Silent
+                # Connected - PLAY SOUND INSTANTLY
+                Play-Sound $soundFile
+                New-BurntToastNotification -Text "WiFi Connected",$currentWifi -AppLogo "C:\Windows\System32\NetworkExplorer.dll" -Silent
                 Write-Host "`n[$(Get-Date -Format 'HH:mm:ss')] CONNECTED to: $currentWifi" -ForegroundColor Green
             } else {
-                # Disconnected
-                New-BurntToastNotification -Text "✗ WiFi Disconnected","No wireless network" -AppLogo "C:\Windows\System32\NetworkExplorer.dll" -Silent
+                # Disconnected - PLAY SOUND INSTANTLY
+                Play-Sound $soundFile
+                New-BurntToastNotification -Text "WiFi Disconnected","No wireless network" -AppLogo "C:\Windows\System32\NetworkExplorer.dll" -Silent
                 Write-Host "`n[$(Get-Date -Format 'HH:mm:ss')] DISCONNECTED" -ForegroundColor Red
             }
             
